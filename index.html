@@ -361,6 +361,14 @@ const TYPE_EMOJI = { '主菜': '🍗', '副菜': '🥗', 'ご飯': '🍚', 'ス�
 const CATS = ['肉・魚', '野菜・豆腐', '乾物・加工品', '調味料', 'その他'];
 const CAT_EMOJI = { '肉・魚': '🥩', '野菜・豆腐': '🥬', '乾物・加工品': '🥫', '調味料': '🧂', 'その他': '🛍' };
 
+/* 日付ラベル: 献立不要な日の理由づけ。どれも買い物集計・履歴・自動生成の対象外になる */
+const LABELS = [
+  { key: 'eatout', name: '外食', emoji: '🍽️' },
+  { key: 'leftover', name: '残り物', emoji: '🍱' },
+  { key: 'away', name: '実家・不在', emoji: '🏠' },
+];
+function labelInfo(key) { return LABELS.find(l => l.key === key); }
+
 const THEMES = [
   { name: 'サーモン', primary: '#ff8a65', light: '#ffe4da' },
   { name: 'グリーン', primary: '#5cad60', light: '#ddf0dd' },
@@ -378,10 +386,17 @@ const THEMES = [
 function loadState() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) { s = {}; }
-  return Object.assign(
+  const st = Object.assign(
     { recipes: [], plans: {}, checked: {}, history: {}, catOverrides: {}, deleted: {}, manualItems: {} },
     s
   );
+  // 旧バージョンの「外食(out:true)」フラグをラベル形式(label:'eatout')へ移行
+  Object.values(st.plans).forEach(plan => {
+    Object.values(plan).forEach(day => {
+      if (day && day.out) { day.label = day.label || 'eatout'; delete day.out; }
+    });
+  });
+  return st;
 }
 let state = loadState();
 function save() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
@@ -455,10 +470,10 @@ function renderPlan() {
   DAYS.forEach((dName, i) => {
     const date = addDays(curMonday(), i);
     const day = plan[i] || {};
-    const isOut = !!day.out;
+    const lbl = day.label ? labelInfo(day.label) : null;
     let rows = '';
-    if (isOut) {
-      rows = `<div class="out-row">🍽️ 外食の日（献立なし）</div>`;
+    if (lbl) {
+      rows = `<div class="out-row">${lbl.emoji} ${lbl.name}の日（献立なし）</div>`;
     } else {
       SLOTS.forEach(([slot, label]) => {
         const r = day[slot] ? findRecipe(day[slot]) : null;
@@ -471,7 +486,7 @@ function renderPlan() {
     }
     html += `<div class="card day-card" onclick="openDayEdit(${i})">
       <div class="dhead"><span class="dname">${dName}</span><span class="ddate">${date.getMonth() + 1}/${date.getDate()}</span>
-        <button class="out-toggle ${isOut ? 'on' : ''}" onclick="event.stopPropagation();toggleOut(${i})">${isOut ? '✓ 外食' : '外食'}</button>
+        <button class="out-toggle ${lbl ? 'on' : ''}" onclick="event.stopPropagation();openLabelPicker(${i})">${lbl ? lbl.emoji + ' ' + lbl.name : 'ラベル'}</button>
       </div>
       ${rows}</div>`;
   });
@@ -519,7 +534,7 @@ function generateWeek() {
   const prevPlan = state.plans[wk] || {};
   const plan = {};
   for (let i = 0; i < DAYS.length; i++) {
-    if (prevPlan[i] && prevPlan[i].out) { plan[i] = { out: true }; continue; } // 外食の日はスキップ
+    if (prevPlan[i] && prevPlan[i].label) { plan[i] = { label: prevPlan[i].label }; continue; } // ラベル付きの日はスキップ
     plan[i] = {};
     SLOTS.forEach(([slot]) => {
       const id = pick(SLOT_TYPE[slot]);
@@ -536,26 +551,39 @@ function generateWeek() {
     : '1週間分の献立を生成したで！🍳');
 }
 
-/* 週の履歴＝外食以外の日で使っとるレシピID一覧（献立被り回避に使う） */
+/* 週の履歴＝ラベル無しの日で使っとるレシピID一覧（献立被り回避に使う） */
 function updateWeekHistory(wk) {
   const ids = new Set();
   Object.values(state.plans[wk] || {}).forEach(d => {
-    if (d.out) return;
+    if (d.label) return;
     SLOTS.forEach(([s]) => { if (d[s]) ids.add(d[s]); });
   });
   state.history[wk] = [...ids];
 }
 
-/* 外食（献立不要）の切り替え。献立データは残すから解除したら元に戻る */
-function toggleOut(dayIdx) {
+/* 日付ラベルの選択肢を出す（外食・残り物・実家不在など）。献立データは残すから解除すれば元に戻る */
+function openLabelPicker(dayIdx) {
+  const wk = curWeekKey();
+  const day = (state.plans[wk] || {})[dayIdx] || {};
+  const opts = LABELS.map(l =>
+    `<button class="btn-sub" style="flex:1;min-width:30%" onclick="setDayLabel(${dayIdx},'${l.key}')">${l.emoji} ${l.name}</button>`).join('');
+  openModal(`
+    <div class="modal-head"><h2>${DAYS[dayIdx]}曜日のラベル</h2>
+      <button class="close" onclick="closeModal()">✕</button></div>
+    <p class="set-note" style="margin-bottom:12px">選ぶと献立不要な日として扱うで（買い物リスト・自動生成の対象外）。献立データは消えへんから、後で解除すれば元に戻る。</p>
+    <div class="modal-btns" style="flex-wrap:wrap">${opts}</div>
+    <div class="modal-btns"><button class="btn-sub" style="flex:1" onclick="setDayLabel(${dayIdx},null)">${day.label ? '解除して献立に戻す' : 'キャンセル'}</button></div>`);
+}
+function setDayLabel(dayIdx, key) {
   const wk = curWeekKey();
   if (!state.plans[wk]) state.plans[wk] = {};
   const day = state.plans[wk][dayIdx] || {};
-  if (day.out) delete day.out; else day.out = true;
+  if (key) day.label = key; else delete day.label;
   state.plans[wk][dayIdx] = day;
   updateWeekHistory(wk);
-  save(); renderAll();
-  toast(day.out ? `${DAYS[dayIdx]}曜日は外食にしたで🍽️（買い物リストからも外れる）` : `${DAYS[dayIdx]}曜日の献立を復活させたで`);
+  save(); closeModal(); renderAll();
+  const lbl = key ? labelInfo(key) : null;
+  toast(lbl ? `${DAYS[dayIdx]}曜日は${lbl.name}にしたで${lbl.emoji}（買い物リストからも外れる）` : `${DAYS[dayIdx]}曜日の献立を復活させたで`);
 }
 
 /* --- 献立編集モーダル --- */
@@ -570,12 +598,12 @@ function openDayEdit(dayIdx) {
     rows += `<div class="form-row"><label>${label}</label>
       <select id="edit-${slot}"><option value="">（なし）</option>${opts}</select></div>`;
   });
+  const labelOpts = ['<option value="">（なし・献立あり）</option>']
+    .concat(LABELS.map(l => `<option value="${l.key}" ${day.label === l.key ? 'selected' : ''}>${l.emoji} ${l.name}</option>`)).join('');
   openModal(`
     <div class="modal-head"><h2>${DAYS[dayIdx]}曜日（${date.getMonth() + 1}/${date.getDate()}）の献立</h2>
       <button class="close" onclick="closeModal()">✕</button></div>
-    <div class="form-row"><label style="display:flex;align-items:center;gap:9px;font-size:.95rem;color:var(--text)">
-      <input type="checkbox" id="edit-out" style="width:20px;height:20px;accent-color:var(--primary)" ${day.out ? 'checked' : ''}>
-      🍽️ この日は外食（献立なし）</label></div>
+    <div class="form-row"><label>この日のラベル</label><select id="edit-label">${labelOpts}</select></div>
     ${rows}
     <div class="modal-btns"><button class="btn-primary" onclick="saveDayEdit(${dayIdx})">保存する</button></div>`);
 }
@@ -583,10 +611,11 @@ function saveDayEdit(dayIdx) {
   const wk = curWeekKey();
   if (!state.plans[wk]) state.plans[wk] = {};
   const day = {};
-  if (document.getElementById('edit-out').checked) day.out = true;
+  const lbl = document.getElementById('edit-label').value;
+  if (lbl) day.label = lbl;
   SLOTS.forEach(([slot]) => {
     const v = document.getElementById('edit-' + slot).value;
-    if (v) day[slot] = v; // 外食でも選択は残す（解除した時に戻せるように）
+    if (v) day[slot] = v; // ラベル付きでも選択は残す（解除した時に戻せるように）
   });
   state.plans[wk][dayIdx] = day;
   updateWeekHistory(wk);
@@ -603,7 +632,7 @@ function openHistory() {
   if (!keys.length) { toast('まだ履歴がないで'); return; }
   const rows = keys.map(k => {
     const mon = new Date(k + 'T00:00:00');
-    const cnt = new Set(Object.values(state.plans[k]).filter(d => !d.out)
+    const cnt = new Set(Object.values(state.plans[k]).filter(d => !d.label)
       .flatMap(d => SLOTS.map(([s]) => d[s]).filter(Boolean))).size;
     return `<div class="hist-row" onclick="jumpToWeek('${k}')">
       <span>${weekLabel(mon)}</span><span class="cnt">${cnt}品</span></div>`;
@@ -752,7 +781,7 @@ function buildShopping() {
   const overrides = state.catOverrides[wk] || {};
   const map = new Map(); // 正規化済み食材名 → 分量配列
   Object.values(plan).forEach(day => {
-    if (day.out) return; // 外食の日は集計しない
+    if (day.label) return; // ラベル付きの日（外食・残り物・不在）は集計しない
     SLOTS.forEach(([slot]) => {
       const r = day[slot] ? findRecipe(day[slot]) : null;
       if (!r) return;
