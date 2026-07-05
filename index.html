@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff8a65">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="献立帳">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
+<title>わが家の献立帳 🍳</title>
+<style>
+:root{
+  --primary:#ff8a65;
+  --primary-light:#ffe4da;
+  --bg:#faf7f2;
+  --card:#ffffff;
+  --text:#3d3a36;
+  --text-sub:#8a857e;
+  --line:#eee8e0;
+  --danger:#e05a4e;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{font-size:16px}
+body{
+  font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","BIZ UDPGothic","Yu Gothic UI",Meiryo,sans-serif;
+  background:var(--bg);color:var(--text);
+  max-width:480px;margin:0 auto;
+  padding-bottom:calc(70px + env(safe-area-inset-bottom));
+  min-height:100vh;
+}
+h1,h2,h3{font-weight:700}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;font-size:1rem}
+input,select,textarea{
+  font-family:inherit;font-size:1rem;color:var(--text);
+  border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;width:100%;
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)}
+textarea{resize:vertical;min-height:90px;line-height:1.6}
+
+/* ---- header ---- */
+.app-header{
+  position:sticky;top:0;z-index:20;
+  background:var(--primary);color:#fff;
+  padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
+  display:flex;align-items:center;justify-content:space-between;
+  border-radius:0 0 16px 16px;
+  box-shadow:0 2px 10px rgba(0,0,0,.12);
+}
+.app-header h1{font-size:1.05rem;letter-spacing:.03em}
+.app-header .hbtn{
+  background:rgba(255,255,255,.22);border-radius:9px;padding:6px 11px;font-size:.85rem;color:#fff;font-weight:600;
+}
+
+/* ---- tabs ---- */
+.tab-section{display:none;padding:14px 14px 20px;animation:fade .18s ease}
+.tab-section.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#tabbar{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%);
+  width:100%;max-width:480px;z-index:30;
+  background:var(--card);display:flex;
+  border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:0 -2px 12px rgba(0,0,0,.06);
+}
+#tabbar button{
+  flex:1;padding:8px 0 7px;display:flex;flex-direction:column;align-items:center;gap:2px;
+  font-size:.68rem;color:var(--text-sub);font-weight:600;
+}
+#tabbar button .ico{font-size:1.35rem;line-height:1}
+#tabbar button.active{color:var(--primary)}
+
+/* ---- cards ---- */
+.card{
+  background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;
+  box-shadow:0 1px 6px rgba(80,60,40,.07);
+}
+.week-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px}
+.week-nav .wlabel{font-weight:700;font-size:1.02rem;text-align:center;flex:1}
+.week-nav button{
+  background:var(--card);border-radius:10px;padding:8px 13px;font-weight:700;color:var(--primary);
+  box-shadow:0 1px 4px rgba(80,60,40,.1);
+}
+.plan-actions{display:flex;gap:8px;margin-bottom:14px}
+.btn-primary{
+  background:var(--primary);color:#fff;font-weight:700;border-radius:12px;padding:12px;
+  width:100%;font-size:1rem;box-shadow:0 3px 8px rgba(0,0,0,.13);
+}
+.btn-sub{
+  background:var(--card);color:var(--primary);font-weight:700;border-radius:12px;padding:12px 16px;
+  box-shadow:0 1px 4px rgba(80,60,40,.1);white-space:nowrap;
+}
+.btn-danger{background:#fdeceb;color:var(--danger);font-weight:700;border-radius:12px;padding:12px;width:100%}
+.day-card{cursor:pointer}
+.day-card .dhead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.day-card .dname{
+  background:var(--primary-light);color:var(--primary);font-weight:800;border-radius:8px;
+  padding:3px 10px;font-size:.9rem;
+}
+.day-card .ddate{color:var(--text-sub);font-size:.8rem}
+.slot-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px dashed var(--line)}
+.slot-row:first-of-type{border-top:none}
+.slot-label{
+  font-size:.7rem;color:var(--text-sub);background:var(--bg);border-radius:6px;
+  padding:2px 7px;min-width:46px;text-align:center;font-weight:700;flex-shrink:0;
+}
+.slot-name{font-size:.95rem;font-weight:600}
+.slot-name.link{color:var(--primary);text-decoration:underline;text-underline-offset:3px}
+.slot-name.empty{color:#c9c3bb;font-weight:400}
+
+/* ---- shopping ---- */
+.shop-cat{margin-bottom:14px}
+.shop-cat h3{
+  font-size:.85rem;color:var(--primary);margin-bottom:6px;padding-left:4px;
+  display:flex;align-items:center;gap:6px;
+}
+.shop-item{
+  display:flex;align-items:center;gap:9px;background:var(--card);border-radius:12px;
+  padding:9px 10px;margin-bottom:6px;box-shadow:0 1px 4px rgba(80,60,40,.06);
+}
+.shop-item input[type=checkbox]{width:21px;height:21px;accent-color:var(--primary);flex-shrink:0}
+.shop-item .iname{flex:1;font-weight:600;font-size:.95rem}
+.shop-item .iname .amt{color:var(--text-sub);font-weight:500;font-size:.85rem;margin-left:6px}
+.shop-item.done .iname{text-decoration:line-through;color:#c9c3bb}
+.shop-item select{width:auto;font-size:.72rem;padding:4px 5px;border-radius:8px;color:var(--text-sub)}
+.shop-item .del{color:#c9c3bb;font-size:1.1rem;padding:2px 6px}
+.manual-add{display:flex;gap:7px;margin:10px 0 4px}
+.manual-add input{flex:1}
+.manual-add .aname{flex:1.6}
+.manual-add button{
+  background:var(--primary);color:#fff;border-radius:10px;padding:0 16px;font-weight:800;flex-shrink:0;
+}
+
+/* ---- recipes ---- */
+.recipe-search{margin-bottom:12px}
+.recipe-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.recipe-card{
+  background:var(--card);border-radius:14px;overflow:hidden;cursor:pointer;
+  box-shadow:0 1px 6px rgba(80,60,40,.08);
+}
+.recipe-card .rphoto{
+  width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--primary-light);
+}
+.recipe-card .rphoto-ph{
+  width:100%;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;
+  font-size:2.2rem;background:var(--primary-light);
+}
+.recipe-card .rbody{padding:8px 10px 10px}
+.recipe-card .rname{font-size:.9rem;font-weight:700;line-height:1.35}
+.rtype{
+  display:inline-block;font-size:.68rem;font-weight:700;border-radius:6px;padding:2px 7px;
+  background:var(--primary-light);color:var(--primary);margin-top:5px;
+}
+#fab{
+  position:fixed;right:calc(50% - 240px + 18px);bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;
+  width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;
+  font-size:1.9rem;font-weight:400;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;
+  line-height:1;
+}
+@media(max-width:480px){#fab{right:18px}}
+
+/* ---- settings ---- */
+.set-block{margin-bottom:16px}
+.set-block h3{font-size:.95rem;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+.set-note{font-size:.8rem;color:var(--text-sub);line-height:1.7;margin-top:8px}
+.set-note a{color:var(--primary)}
+.theme-grid{display:flex;flex-wrap:wrap;gap:10px}
+.theme-sw{
+  width:42px;height:42px;border-radius:50%;border:3px solid transparent;
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;
+}
+.theme-sw.sel{border-color:var(--text)}
+.key-row{display:flex;gap:8px}
+.key-row button{
+  background:var(--primary);color:#fff;border-radius:10px;padding:0 16px;font-weight:700;flex-shrink:0;
+}
+
+/* ---- modal ---- */
+#modal-overlay{
+  position:fixed;inset:0;background:rgba(40,30,20,.45);z-index:50;display:none;
+  align-items:flex-end;justify-content:center;
+}
+#modal-overlay.open{display:flex}
+#modal-box{
+  background:var(--bg);width:100%;max-width:480px;max-height:88vh;overflow-y:auto;
+  border-radius:20px 20px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));
+  animation:slideup .22s ease;
+}
+@keyframes slideup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.modal-head h2{font-size:1.1rem}
+.modal-head .close{font-size:1.5rem;color:var(--text-sub);padding:4px 10px}
+.form-row{margin-bottom:12px}
+.form-row label{display:block;font-size:.8rem;font-weight:700;color:var(--text-sub);margin-bottom:5px}
+.detail-photo{width:100%;border-radius:14px;margin-bottom:12px;display:block}
+.detail-list{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.detail-list li{margin-left:1.2em;padding:3px 0;line-height:1.6;font-size:.93rem}
+.modal-btns{display:flex;gap:8px;margin-top:14px}
+.hist-row{
+  display:flex;justify-content:space-between;align-items:center;background:var(--card);
+  border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;font-weight:600;
+  box-shadow:0 1px 4px rgba(80,60,40,.06);
+}
+.hist-row .cnt{color:var(--text-sub);font-size:.8rem;font-weight:500}
+.photo-btns{display:flex;gap:8px;align-items:center}
+.photo-btns button{
+  background:var(--card);border:1.5px dashed var(--primary);color:var(--primary);
+  border-radius:10px;padding:9px 12px;font-size:.85rem;font-weight:700;
+}
+#f-photo-preview{width:74px;height:74px;object-fit:cover;border-radius:10px;display:none}
+.gemini-btn{
+  width:100%;background:linear-gradient(120deg,#e8f0fe,#f3e8fd);color:#5f6bd6;font-weight:700;
+  border-radius:12px;padding:11px;margin-bottom:12px;font-size:.92rem;
+}
+.gemini-btn:disabled{opacity:.55;cursor:not-allowed}
+
+/* ---- toast ---- */
+#toast{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));
+  background:rgba(50,42,36,.93);color:#fff;padding:11px 20px;border-radius:12px;font-size:.88rem;
+  z-index:99;display:none;max-width:88%;text-align:center;line-height:1.5;
+}
+.empty-msg{
+  text-align:center;color:var(--text-sub);font-size:.9rem;line-height:1.9;padding:34px 10px;
+}
+.empty-msg .big{font-size:2.4rem;display:block;margin-bottom:8px}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <h1 id="header-title">🍳 わが家の献立帳</h1>
+  <button class="hbtn" id="btn-history" onclick="openHistory()">🕘 履歴</button>
+</header>
+
+<!-- ============ 献立タブ ============ -->
+<section class="tab-section active" id="tab-plan">
+  <div class="week-nav">
+    <button onclick="moveWeek(-1)">‹ 前週</button>
+    <div class="wlabel" id="week-label"></div>
+    <button onclick="moveWeek(1)">次週 ›</button>
+  </div>
+  <div class="plan-actions">
+    <button class="btn-primary" onclick="generateWeek()">✨ 献立を生成</button>
+  </div>
+  <div id="plan-days"></div>
+</section>
+
+<!-- ============ 買い物タブ ============ -->
+<section class="tab-section" id="tab-shop">
+  <div class="week-nav">
+    <button onclick="moveWeek(-1)">‹ 前週</button>
+    <div class="wlabel" id="week-label2"></div>
+    <button onclick="moveWeek(1)">次週 ›</button>
+  </div>
+  <div class="manual-add">
+    <input id="m-name" class="aname" placeholder="食材を追加（例: 豆腐）">
+    <input id="m-amt" placeholder="1丁">
+    <button onclick="addManualItem()">＋</button>
+  </div>
+  <div id="shop-list"></div>
+  <div class="plan-actions" style="margin-top:6px">
+    <button class="btn-sub" style="flex:1" onclick="removeChecked()">🧹 チェック済みを削除</button>
+    <button class="btn-sub" onclick="resetShopping()">↩ リセット</button>
+  </div>
+</section>
+
+<!-- ============ レシピ帳タブ ============ -->
+<section class="tab-section" id="tab-recipes">
+  <div class="recipe-search">
+    <input id="recipe-q" placeholder="🔍 レシピ検索（スペース区切りでAND検索）" oninput="renderRecipes()">
+  </div>
+  <div id="recipe-grid" class="recipe-grid"></div>
+</section>
+
+<!-- ============ 設定タブ ============ -->
+<section class="tab-section" id="tab-settings">
+  <div class="card set-block">
+    <h3>🎨 テーマカラー</h3>
+    <div class="theme-grid" id="theme-grid"></div>
+  </div>
+
+  <div class="card set-block">
+    <h3>🤖 Gemini APIキー（無料）</h3>
+    <div class="key-row">
+      <input id="gem-key" type="password" placeholder="AIza〜 で始まるキー">
+      <button onclick="saveGemKey()">保存</button>
+    </div>
+    <p class="set-note">
+      スクショからレシピを自動読み取りする機能に使うで（登録しなくても他の機能は全部使える）。<br>
+      キーは <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>
+      でGoogleアカウントがあれば無料で発行できる。「APIキーを作成」を押すだけや。
+    </p>
+  </div>
+
+  <div class="card set-block">
+    <h3>📚 定番レシピを追加</h3>
+    <button class="btn-primary" onclick="addPresets()">定番の家庭料理12品をレシピ帳に追加</button>
+    <p class="set-note">唐揚げ・生姜焼き・肉じゃがなどの定番セット。同じ名前のレシピはスキップするから何回押しても安心や。</p>
+  </div>
+
+  <div class="card set-block">
+    <h3>💾 バックアップ・引っ越し</h3>
+    <div class="plan-actions" style="margin-bottom:8px">
+      <button class="btn-sub" style="flex:1" onclick="backupData()">⬇ ファイルに保存</button>
+      <button class="btn-sub" style="flex:1" onclick="document.getElementById('restore-file').click()">⬆ ファイルから復元</button>
+    </div>
+    <div class="plan-actions">
+      <button class="btn-sub" style="flex:1" onclick="copyData()">📋 データをコピー</button>
+      <button class="btn-sub" style="flex:1" onclick="openPasteRestore()">📥 貼り付けて復元</button>
+    </div>
+    <input type="file" id="restore-file" accept=".json,application/json" style="display:none" onchange="restoreFromFile(this)">
+    <p class="set-note">機種変更や夫婦間のデータ共有は「ファイルに保存→相手の端末で復元」か「コピー→LINE等で送って→貼り付けて復元」でできるで。</p>
+  </div>
+
+  <div class="card set-block">
+    <h3>⚠️ データの初期化</h3>
+    <button class="btn-danger" onclick="wipeData()">すべてのデータを削除</button>
+  </div>
+</section>
+
+<button id="fab" onclick="openRecipeForm()">＋</button>
+
+<nav id="tabbar">
+  <button data-tab="plan" class="active" onclick="switchTab('plan')"><span class="ico">🍳</span>献立</button>
+  <button data-tab="shop" onclick="switchTab('shop')"><span class="ico">🛒</span>買い物</button>
+  <button data-tab="recipes" onclick="switchTab('recipes')"><span class="ico">📖</span>レシピ帳</button>
+  <button data-tab="settings" onclick="switchTab('settings')"><span class="ico">⚙️</span>設定</button>
+</nav>
+
+<div id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div id="modal-box"></div>
+</div>
+<div id="toast"></div>
+<input type="file" id="photo-file" accept="image/*" style="display:none">
+<input type="file" id="ocr-file" accept="image/*" style="display:none">
+
+<script>
+'use strict';
+/* ================================================================
+   わが家の献立帳 — 単一HTML・localStorage保存・サーバー不要
+   AI利用は「スクショからレシピ読み取り」のみ（Gemini無料枠）
+   ================================================================ */
+
+const LS_KEY = 'kondate_v1';
+const LS_GEM = 'gemini_api_key';
+const LS_THEME = 'theme_color';
+
+const DAYS = ['月', '火', '水', '木', '金'];
+const SLOTS = [['main', '主菜'], ['side', '副菜'], ['rice', 'ご飯'], ['soup', 'スープ']];
+const TYPES = ['主菜', '副菜', 'ご飯', 'スープ'];
+const SLOT_TYPE = { main: '主菜', side: '副菜', rice: 'ご飯', soup: 'スープ' };
+const TYPE_EMOJI = { '主菜': '🍗', '副菜': '🥗', 'ご飯': '🍚', 'スープ': '🍲' };
+const CATS = ['肉・魚', '野菜・豆腐', '乾物・加工品', '調味料', 'その他'];
+const CAT_EMOJI = { '肉・魚': '🥩', '野菜・豆腐': '🥬', '乾物・加工品': '🥫', '調味料': '🧂', 'その他': '🛍' };
+
+const THEMES = [
+  { name: 'サーモン', primary: '#ff8a65', light: '#ffe4da' },
+  { name: 'グリーン', primary: '#5cad60', light: '#ddf0dd' },
+  { name: 'ブルー', primary: '#4a9de0', light: '#dcecfa' },
+  { name: 'パープル', primary: '#a862c9', light: '#f0e1f7' },
+  { name: 'ピンク', primary: '#e8639a', light: '#fbdfeb' },
+  { name: 'ティール', primary: '#2aa198', light: '#d8f0ee' },
+  { name: 'オレンジ', primary: '#f39c2c', light: '#fdecd3' },
+  { name: 'ネイビー', primary: '#5c6bc0', light: '#e2e5f5' },
+  { name: 'オリーブ', primary: '#8f9a3a', light: '#eef0d8' },
+  { name: 'ブラウン', primary: '#8d6e63', light: '#ece2de' },
+];
+
+/* ---------------- state ---------------- */
+function loadState() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) { s = {}; }
+  return Object.assign(
+    { recipes: [], plans: {}, checked: {}, history: {}, catOverrides: {}, deleted: {}, manualItems: {} },
+    s
+  );
+}
+let state = loadState();
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function findRecipe(id) { return state.recipes.find(r => r.id === id); }
+
+/* ---------------- week helpers ---------------- */
+let weekOffset = 0;
+function mondayOf(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - (x.getDay() + 6) % 7);
+  return x;
+}
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function curMonday() { return addDays(mondayOf(new Date()), weekOffset * 7); }
+function fmtKey(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function curWeekKey() { return fmtKey(curMonday()); }
+function weekLabel(mon) {
+  const fri = addDays(mon, 4);
+  const f = d => (d.getMonth() + 1) + '/' + d.getDate();
+  const thisMon = mondayOf(new Date());
+  let suffix = '';
+  const diff = Math.round((mon - thisMon) / 604800000);
+  if (diff === 0) suffix = '（今週）'; else if (diff === 1) suffix = '（来週）'; else if (diff === -1) suffix = '（先週）';
+  return f(mon) + '〜' + f(fri) + suffix;
+}
+
+/* ---------------- utils ---------------- */
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
+}
+
+/* ---------------- tabs ---------------- */
+let activeTab = 'plan';
+function switchTab(name) {
+  activeTab = name;
+  document.querySelectorAll('.tab-section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+  document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.getElementById('fab').style.display = name === 'recipes' ? 'block' : 'none';
+  document.getElementById('btn-history').style.display = name === 'plan' ? 'block' : 'none';
+  renderAll();
+}
+
+/* ---------------- modal ---------------- */
+function openModal(html) {
+  document.getElementById('modal-box').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+
+/* ================================================================
+   献立タブ
+   ================================================================ */
+function moveWeek(n) { weekOffset += n; renderAll(); }
+
+function renderPlan() {
+  document.getElementById('week-label').textContent = weekLabel(curMonday());
+  const wk = curWeekKey();
+  const plan = state.plans[wk] || {};
+  const wrap = document.getElementById('plan-days');
+  let html = '';
+  DAYS.forEach((dName, i) => {
+    const date = addDays(curMonday(), i);
+    const day = plan[i] || {};
+    let rows = '';
+    SLOTS.forEach(([slot, label]) => {
+      const r = day[slot] ? findRecipe(day[slot]) : null;
+      rows += `<div class="slot-row"><span class="slot-label">${label}</span>` +
+        (r
+          ? `<span class="slot-name link" onclick="event.stopPropagation();openRecipeDetail('${r.id}')">${esc(r.name)}</span>`
+          : `<span class="slot-name empty">—</span>`) +
+        `</div>`;
+    });
+    html += `<div class="card day-card" onclick="openDayEdit(${i})">
+      <div class="dhead"><span class="dname">${dName}</span><span class="ddate">${date.getMonth() + 1}/${date.getDate()}</span></div>
+      ${rows}</div>`;
+  });
+  wrap.innerHTML = html;
+}
+
+/* --- ローカル献立生成（AI不要・無料） --- */
+function generateWeek() {
+  if (!state.recipes.length) {
+    toast('まずレシピ帳にレシピを追加してな（設定タブの「定番12品」も使えるで）');
+    return;
+  }
+  const wk = curWeekKey();
+  if (state.plans[wk] && Object.keys(state.plans[wk]).length) {
+    if (!confirm('この週の献立を作り直す？（今の内容は上書きされるで）')) return;
+  }
+  // 過去2週間に使ったレシピは除外して献立被りを回避
+  const ex = new Set([
+    ...(state.history[fmtKey(addDays(curMonday(), -7))] || []),
+    ...(state.history[fmtKey(addDays(curMonday(), -14))] || []),
+  ]);
+  const missing = [];
+  const pools = {};
+  TYPES.forEach(t => {
+    const all = state.recipes.filter(r => r.type === t);
+    if (!all.length) missing.push(t);
+    let fresh = all.filter(r => !ex.has(r.id));
+    if (!fresh.length) fresh = all; // 除外しすぎて空なら全候補に戻す
+    pools[t] = { source: fresh.map(r => r.id), stack: [] };
+  });
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = t => {
+    const p = pools[t];
+    if (!p.source.length) return null;
+    if (!p.stack.length) p.stack = shuffle(p.source.slice()); // 候補を使い切ったら再シャッフルして繰り返し
+    return p.stack.pop();
+  };
+  const plan = {};
+  const usedIds = new Set();
+  for (let i = 0; i < DAYS.length; i++) {
+    plan[i] = {};
+    SLOTS.forEach(([slot]) => {
+      const id = pick(SLOT_TYPE[slot]);
+      if (id) { plan[i][slot] = id; usedIds.add(id); }
+    });
+  }
+  state.plans[wk] = plan;
+  state.history[wk] = [...usedIds];
+  // 買い物リストは新しい献立で作り直す
+  state.checked[wk] = {}; state.deleted[wk] = {}; state.catOverrides[wk] = state.catOverrides[wk] || {};
+  save(); renderAll();
+  toast(missing.length
+    ? `生成したで！ただ「${missing.join('・')}」のレシピが無いから空欄にしといた`
+    : '1週間分の献立を生成したで！🍳');
+}
+
+/* --- 献立編集モーダル --- */
+function openDayEdit(dayIdx) {
+  const wk = curWeekKey();
+  const day = (state.plans[wk] || {})[dayIdx] || {};
+  const date = addDays(curMonday(), dayIdx);
+  let rows = '';
+  SLOTS.forEach(([slot, label]) => {
+    const opts = state.recipes.filter(r => r.type === SLOT_TYPE[slot])
+      .map(r => `<option value="${r.id}" ${day[slot] === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+    rows += `<div class="form-row"><label>${label}</label>
+      <select id="edit-${slot}"><option value="">（なし）</option>${opts}</select></div>`;
+  });
+  openModal(`
+    <div class="modal-head"><h2>${DAYS[dayIdx]}曜日（${date.getMonth() + 1}/${date.getDate()}）の献立</h2>
+      <button class="close" onclick="closeModal()">✕</button></div>
+    ${rows}
+    <div class="modal-btns"><button class="btn-primary" onclick="saveDayEdit(${dayIdx})">保存する</button></div>`);
+}
+function saveDayEdit(dayIdx) {
+  const wk = curWeekKey();
+  if (!state.plans[wk]) state.plans[wk] = {};
+  const day = {};
+  SLOTS.forEach(([slot]) => {
+    const v = document.getElementById('edit-' + slot).value;
+    if (v) day[slot] = v;
+  });
+  state.plans[wk][dayIdx] = day;
+  // 履歴も更新（生成分＋手動変更分を合算）
+  const ids = new Set();
+  Object.values(state.plans[wk]).forEach(d => Object.values(d).forEach(id => ids.add(id)));
+  state.history[wk] = [...ids];
+  save(); closeModal(); renderAll();
+  toast('献立を更新したで');
+}
+
+/* --- 履歴モーダル --- */
+function openHistory() {
+  const thisMon = mondayOf(new Date());
+  const keys = Object.keys(state.plans)
+    .filter(k => Object.keys(state.plans[k] || {}).length)
+    .sort().reverse().slice(0, 52); // 1年分
+  if (!keys.length) { toast('まだ履歴がないで'); return; }
+  const rows = keys.map(k => {
+    const mon = new Date(k + 'T00:00:00');
+    const cnt = new Set(Object.values(state.plans[k]).flatMap(d => Object.values(d))).size;
+    return `<div class="hist-row" onclick="jumpToWeek('${k}')">
+      <span>${weekLabel(mon)}</span><span class="cnt">${cnt}品</span></div>`;
+  }).join('');
+  openModal(`
+    <div class="modal-head"><h2>🕘 献立の履歴（過去1年分）</h2>
+      <button class="close" onclick="closeModal()">✕</button></div>${rows}`);
+}
+function jumpToWeek(key) {
+  const mon = new Date(key + 'T00:00:00');
+  weekOffset = Math.round((mon - mondayOf(new Date())) / 604800000);
+  closeModal(); switchTab('plan');
+}
+
+/* ================================================================
+   買い物タブ — 食材の解析・合算・カテゴリ分け（すべてローカル処理）
+   ================================================================ */
+
+/* 食材名のゆらぎを吸収する正規化マップ */
+const NORMALIZE = {
+  'ネギ': '長ねぎ', 'ねぎ': '長ねぎ', '葱': '長ねぎ', '長ネギ': '長ねぎ', '長葱': '長ねぎ',
+  '小ネギ': '小ねぎ', '万能ねぎ': '小ねぎ', '万能ネギ': '小ねぎ',
+  'タマネギ': '玉ねぎ', 'たまねぎ': '玉ねぎ', '玉葱': '玉ねぎ', '玉ネギ': '玉ねぎ',
+  'ニンジン': 'にんじん', '人参': 'にんじん',
+  'ジャガイモ': 'じゃがいも', 'じゃが芋': 'じゃがいも', 'ジャガ芋': 'じゃがいも', '馬鈴薯': 'じゃがいも',
+  'レンコン': 'れんこん', '蓮根': 'れんこん',
+  'ナス': 'なす', '茄子': 'なす',
+  'キュウリ': 'きゅうり', '胡瓜': 'きゅうり',
+  'ダイコン': '大根', 'だいこん': '大根',
+  'ハクサイ': '白菜', 'はくさい': '白菜',
+  'シイタケ': 'しいたけ', '椎茸': 'しいたけ', 'シメジ': 'しめじ', 'エノキ': 'えのき',
+  'ショウガ': '生姜', 'しょうが': '生姜', 'ニンニク': 'にんにく', '大蒜': 'にんにく',
+  'タマゴ': '卵', 'たまご': '卵', '玉子': '卵',
+  'しょうゆ': '醤油', 'しょう油': '醤油', '正油': '醤油',
+  'みそ': '味噌', 'お味噌': '味噌',
+  '料理酒': '酒', '清酒': '酒',
+  'ゴマ油': 'ごま油', '胡麻油': 'ごま油',
+  'カタクリ粉': '片栗粉', 'かたくり粉': '片栗粉',
+  'ホウレン草': 'ほうれん草', 'ほうれんそう': 'ほうれん草',
+  '豚バラ肉': '豚バラ', '豚ばら肉': '豚バラ',
+};
+function normalizeName(n) { n = (n || '').trim(); return NORMALIZE[n] || n; }
+
+/* カテゴリ判定。重要: 調味料を肉・魚より先にチェック！
+   （「鶏がらスープの素」が肉・魚に化けるのを防ぐ） */
+const SAUCE_EXACT = ['塩', '酢', '酒', '油', 'みりん', '砂糖', 'こしょう', '胡椒', '塩こしょう', '塩コショウ', 'ごま', 'すりごま', 'いりごま', '白ごま', '黒ごま'];
+const SAUCE_INC = ['醤油', '味噌', 'だし', '白だし', 'めんつゆ', 'コンソメ', '鶏がらスープ', 'ブイヨン', 'ポン酢', 'マヨネーズ', 'ケチャップ', 'ソース', 'ドレッシング', '七味', '一味', 'ラー油', '豆板醤', '甜麺醤', 'コチュジャン', 'オイスター', 'カレールー', 'カレー粉', 'シチュールー', 'はちみつ', '蜂蜜', 'わさび', 'からし', 'マスタード', 'バター', 'マーガリン', '片栗粉', '小麦粉', '薄力粉', '強力粉', 'パン粉', '天ぷら粉', 'スパイス', '味の素', '砂糖', 'みりん', '酢'];
+const MEAT = ['肉', '鶏', '豚', '牛', 'ささみ', 'ササミ', 'ベーコン', 'ハム', 'ソーセージ', 'ウインナー', '鮭', 'サーモン', '鯖', 'さば', 'サバ', 'ぶり', 'ブリ', '鰤', 'たら', 'タラ', '鱈', 'まぐろ', 'マグロ', '鮪', 'かつお', 'カツオ', 'えび', 'エビ', '海老', 'いか', 'イカ', 'たこ', 'タコ', 'あさり', 'アサリ', 'しじみ', 'ほたて', 'ホタテ', '帆立', 'しらす', 'あじ', 'アジ', '鯵', 'いわし', 'イワシ', '鰯', 'さんま', 'サンマ', '秋刀魚', '魚'];
+const VEG = ['ねぎ', '玉ねぎ', 'にんじん', 'じゃがいも', 'キャベツ', 'レタス', 'トマト', 'きゅうり', 'なす', 'ピーマン', 'パプリカ', 'ほうれん草', '小松菜', 'チンゲン菜', '白菜', '大根', 'かぶ', 'ブロッコリー', 'カリフラワー', 'もやし', 'にら', 'ニラ', 'アスパラ', 'オクラ', 'ゴーヤ', 'ズッキーニ', 'かぼちゃ', 'さつまいも', '里芋', '長芋', '山芋', 'れんこん', 'ごぼう', '生姜', 'にんにく', '豆腐', '厚揚げ', '油揚げ', '納豆', '枝豆', 'とうもろこし', 'しめじ', 'えのき', 'しいたけ', 'まいたけ', '舞茸', 'エリンギ', 'なめこ', 'マッシュルーム', '水菜', '春菊', 'セロリ', 'パセリ', '大葉', 'しそ', 'みょうが', '豆苗', 'かいわれ', 'カイワレ', 'アボカド', 'レモン', 'ゆず', '梅干', 'きのこ', '野菜'];
+const DRY = ['わかめ', 'ひじき', '昆布', 'のり', '海苔', 'かつお節', '鰹節', '切干', '春雨', 'はるさめ', '麩', 'パスタ', 'スパゲッティ', 'うどん', 'そば', 'そうめん', '中華麺', 'マカロニ', '米', 'ごはん', 'ご飯', 'パン', '餅', '缶', 'ツナ', 'こんにゃく', 'しらたき', '白滝', 'ちくわ', 'かまぼこ', 'カニカマ', 'はんぺん', 'さつま揚げ', 'チーズ', '牛乳', 'ヨーグルト', '生クリーム', '豆乳', '卵', 'ワンタン', '餃子の皮', 'シュウマイの皮'];
+
+function categorizeLine(text) {
+  if (SAUCE_EXACT.includes(text)) return '調味料';
+  if (/油$/.test(text)) return '調味料'; // ごま油・サラダ油・醤油など（油揚げは含まれへん）
+  if (SAUCE_INC.some(k => text.includes(k))) return '調味料';
+  if (DRY.some(k => text.includes(k))) return '乾物・加工品';
+  if (MEAT.some(k => text.includes(k))) return '肉・魚';
+  if (VEG.some(k => text.includes(k))) return '野菜・豆腐';
+  return 'その他';
+}
+
+/* 材料1行を「食材名」と「分量」に分解（"..."形式と空白形式の両対応） */
+function parseIngredient(ing) {
+  if (!ing) return { name: '', amount: '' };
+  ing = ing.replace(/　/g, ' ').trim();
+  if (ing.includes('...')) {
+    const i = ing.indexOf('...');
+    return { name: ing.slice(0, i).trim(), amount: ing.slice(i + 3).replace(/^\.+/, '').trim() };
+  }
+  if (ing.includes('…')) {
+    const i = ing.indexOf('…');
+    return { name: ing.slice(0, i).trim(), amount: ing.slice(i + 1).replace(/^…+/, '').trim() };
+  }
+  // 「大さじ・小さじ・カップ」形式
+  const m1 = ing.match(/^(.+?)\s+((?:大さじ|小さじ|カップ)\s*[\d\/\.]+(?:と[\d\.]+\/[\d\.]+)?)(\s+.*)?$/);
+  if (m1) return { name: m1[1].trim(), amount: (m1[2] + (m1[3] || '')).trim() };
+  // 「数字+単位」形式
+  const m2 = ing.match(/^(.+?)\s+([\d\/\.〜~]+\s*(?:g|kg|ml|cc|L|本|個|枚|袋|缶|丁|束|株|切れ|合|片|玉|尾|杯|つ|パック|かけ|人分)(?:くらい|ほど|程度)?)$/);
+  if (m2) return { name: m2[1].trim(), amount: m2[2].trim() };
+  // 汎用（名前 + 数字始まりの分量）
+  const m3 = ing.match(/^([^\d]+?)\s+([\d].+)$/);
+  if (m3 && m3[1].length <= 15) return { name: m3[1].trim(), amount: m3[2].trim() };
+  return { name: ing.trim(), amount: '' };
+}
+
+/* 「くらい」「ほど」などのあいまい表現を除去してから合算する */
+function cleanAmt(s) { return (s || '').replace(/くらい|ほど|程度|前後|以上|未満|約/g, '').trim(); }
+
+function parseNum(s) {
+  s = (s || '').trim();
+  let m = s.match(/^(\d+)と(\d+)\/(\d+)$/);
+  if (m) return +m[1] + (+m[2] / +m[3]);
+  m = s.match(/^(\d+)\/(\d+)$/);
+  if (m) return +m[1] / +m[2];
+  const n = parseFloat(s);
+  return isNaN(n) ? NaN : n;
+}
+function fmtNum(t) {
+  const i = Math.floor(t + 1e-9), f = t - i;
+  if (Math.abs(f) < 0.02) return String(i);
+  const frac = [[0.25, '1/4'], [1 / 3, '1/3'], [0.5, '1/2'], [2 / 3, '2/3'], [0.75, '3/4']].find(p => Math.abs(f - p[0]) < 0.04);
+  if (frac) return i > 0 ? i + 'と' + frac[1] : frac[1];
+  return String(Math.round(t * 100) / 100);
+}
+/* 分量文字列を構造化（大さじ2 → {pre:'大さじ',num:2} / 300g → {num:300,suf:'g'}） */
+function parseAmt(s) {
+  s = (s || '').trim();
+  let m = s.match(/^(大さじ|小さじ|カップ)\s*([\d\.\/]+(?:と[\d\.]+\/[\d\.]+)?)$/);
+  if (m) { const n = parseNum(m[2]); if (!isNaN(n)) return { style: 'pre', pre: m[1], suf: '', num: n, unit: m[1] }; }
+  m = s.match(/^([\d\.\/]+(?:と[\d\.]+\/[\d\.]+)?)\s*(g|kg|ml|cc|L|本|個|枚|袋|缶|丁|束|株|切れ|合|片|玉|尾|杯|つ|パック|かけ|人分)$/);
+  if (m) { const n = parseNum(m[1]); if (!isNaN(n)) return { style: 'nf', pre: '', suf: m[2], num: n, unit: m[2] }; }
+  return null;
+}
+/* 同じ食材の分量を合算（大さじ1+大さじ2→大さじ3）。
+   単位が混ざっとる時も、同じ単位同士はまとめてから「・」で連結
+   （大さじ2+小さじ2+大さじ3 → 大さじ5・小さじ2） */
+function mergeAmts(arr) {
+  arr = (arr || []).filter(a => a && a.trim());
+  if (!arr.length) return '';
+  const cleaned = arr.map(cleanAmt).filter(Boolean);
+  if (!cleaned.length) return '';
+  if (cleaned.length === 1) return cleaned[0];
+  const groups = new Map(); // 単位ごとの合計。解析できへん分は文字列のまま
+  const misc = [];
+  cleaned.forEach(a => {
+    const p = parseAmt(a);
+    if (p) {
+      const g = p.style + ':' + p.unit;
+      if (!groups.has(g)) groups.set(g, { ...p, num: 0 });
+      groups.get(g).num += p.num;
+    } else if (!misc.includes(a)) {
+      misc.push(a);
+    }
+  });
+  const parts = [...groups.values()].map(p =>
+    p.style === 'pre' ? p.pre + fmtNum(p.num) : fmtNum(p.num) + p.suf);
+  return parts.concat(misc).join('・');
+}
+
+/* 今週の献立から買い物リストを組み立てる */
+function buildShopping() {
+  const wk = curWeekKey();
+  const plan = state.plans[wk] || {};
+  const checked = state.checked[wk] || {};
+  const deleted = state.deleted[wk] || {};
+  const overrides = state.catOverrides[wk] || {};
+  const map = new Map(); // 正規化済み食材名 → 分量配列
+  Object.values(plan).forEach(day => {
+    Object.values(day).forEach(rid => {
+      const r = findRecipe(rid);
+      if (!r) return;
+      (r.ingredients || []).forEach(line => {
+        const { name, amount } = parseIngredient(line);
+        const n = normalizeName(name);
+        if (!n) return;
+        if (!map.has(n)) map.set(n, []);
+        if (amount) map.get(n).push(amount);
+      });
+    });
+  });
+  const items = [];
+  map.forEach((amounts, name) => {
+    if (deleted[name]) return;
+    items.push({
+      key: name, name, amount: mergeAmts(amounts),
+      cat: overrides[name] || categorizeLine(name),
+      checked: !!checked[name], manual: false,
+    });
+  });
+  (state.manualItems[wk] || []).forEach(m => {
+    items.push({
+      key: 'm:' + m.id, id: m.id, name: m.name, amount: m.amount || '',
+      cat: overrides['m:' + m.id] || categorizeLine(normalizeName(m.name)),
+      checked: !!checked['m:' + m.id], manual: true,
+    });
+  });
+  return items;
+}
+
+function renderShop() {
+  document.getElementById('week-label2').textContent = weekLabel(curMonday());
+  const items = buildShopping();
+  const wrap = document.getElementById('shop-list');
+  if (!items.length) {
+    wrap.innerHTML = `<div class="empty-msg"><span class="big">🛒</span>この週の献立を登録すると<br>買い物リストが自動でできるで</div>`;
+    return;
+  }
+  let html = '';
+  CATS.forEach(cat => {
+    const list = items.filter(it => it.cat === cat);
+    if (!list.length) return;
+    html += `<div class="shop-cat"><h3>${CAT_EMOJI[cat]} ${cat}</h3>`;
+    list.forEach(it => {
+      const opts = CATS.map(c => `<option ${c === it.cat ? 'selected' : ''}>${c}</option>`).join('');
+      html += `<div class="shop-item ${it.checked ? 'done' : ''}">
+        <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="toggleCheck('${esc(it.key)}',this.checked)">
+        <span class="iname">${esc(it.name)}${it.amount ? `<span class="amt">${esc(it.amount)}</span>` : ''}</span>
+        <select onchange="setCat('${esc(it.key)}',this.value)">${opts}</select>
+        <button class="del" onclick="deleteItem('${esc(it.key)}')">✕</button>
+      </div>`;
+    });
+    html += '</div>';
+  });
+  wrap.innerHTML = html;
+}
+function toggleCheck(key, on) {
+  const wk = curWeekKey();
+  if (!state.checked[wk]) state.checked[wk] = {};
+  if (on) state.checked[wk][key] = true; else delete state.checked[wk][key];
+  save(); renderShop();
+}
+function setCat(key, cat) {
+  const wk = curWeekKey();
+  if (!state.catOverrides[wk]) state.catOverrides[wk] = {};
+  state.catOverrides[wk][key] = cat;
+  save(); renderShop();
+}
+function deleteItem(key) {
+  const wk = curWeekKey();
+  if (key.startsWith('m:')) {
+    const id = key.slice(2);
+    state.manualItems[wk] = (state.manualItems[wk] || []).filter(m => m.id !== id);
+  } else {
+    if (!state.deleted[wk]) state.deleted[wk] = {};
+    state.deleted[wk][key] = true;
+  }
+  if (state.checked[wk]) delete state.checked[wk][key];
+  save(); renderShop();
+}
+function addManualItem() {
+  const nameEl = document.getElementById('m-name'), amtEl = document.getElementById('m-amt');
+  const name = nameEl.value.trim();
+  if (!name) { toast('食材名を入れてな'); return; }
+  const wk = curWeekKey();
+  if (!state.manualItems[wk]) state.manualItems[wk] = [];
+  state.manualItems[wk].push({ id: uid('m'), name, amount: amtEl.value.trim() });
+  nameEl.value = ''; amtEl.value = '';
+  save(); renderShop();
+}
+function removeChecked() {
+  const wk = curWeekKey();
+  const items = buildShopping().filter(it => it.checked);
+  if (!items.length) { toast('チェック済みの食材がないで'); return; }
+  items.forEach(it => deleteItemSilent(it.key, wk));
+  save(); renderShop();
+  toast(`${items.length}件をリストから外したで。ええ買い物やった🧺`);
+}
+function deleteItemSilent(key, wk) {
+  if (key.startsWith('m:')) {
+    const id = key.slice(2);
+    state.manualItems[wk] = (state.manualItems[wk] || []).filter(m => m.id !== id);
+  } else {
+    if (!state.deleted[wk]) state.deleted[wk] = {};
+    state.deleted[wk][key] = true;
+  }
+  if (state.checked[wk]) delete state.checked[wk][key];
+}
+function resetShopping() {
+  const wk = curWeekKey();
+  state.deleted[wk] = {}; state.checked[wk] = {};
+  save(); renderShop();
+  toast('削除・チェックを元に戻したで');
+}
+
+/* ================================================================
+   レシピ帳タブ
+   ================================================================ */
+function renderRecipes() {
+  const q = (document.getElementById('recipe-q').value || '').replace(/　/g, ' ').trim().toLowerCase();
+  const words = q ? q.split(/\s+/) : [];
+  const list = state.recipes.filter(r => {
+    if (!words.length) return true;
+    const hay = (r.name + ' ' + (r.ingredients || []).join(' ')).toLowerCase();
+    return words.every(w => hay.includes(w)); // AND検索
+  });
+  const grid = document.getElementById('recipe-grid');
+  if (!state.recipes.length) {
+    grid.innerHTML = `<div class="empty-msg" style="grid-column:1/-1"><span class="big">📖</span>右下の＋ボタンでレシピを追加してな<br>設定タブの「定番12品」でまとめて入れるのも便利やで</div>`;
+    return;
+  }
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-msg" style="grid-column:1/-1">「${esc(q)}」に合うレシピは見つからへんかった🔍</div>`;
+    return;
+  }
+  grid.innerHTML = list.map(r => `
+    <div class="recipe-card" onclick="openRecipeDetail('${r.id}')">
+      ${r.photo ? `<img class="rphoto" src="${r.photo}" alt="">` : `<div class="rphoto-ph">${TYPE_EMOJI[r.type] || '🍽'}</div>`}
+      <div class="rbody"><div class="rname">${esc(r.name)}</div><span class="rtype">${esc(r.type)}</span></div>
+    </div>`).join('');
+}
+
+function openRecipeDetail(id) {
+  const r = findRecipe(id);
+  if (!r) { toast('このレシピは削除されとるみたいや'); return; }
+  const ings = (r.ingredients || []).map(i => `<li>${esc(i)}</li>`).join('');
+  const steps = (r.steps || []).map(s => `<li>${esc(s)}</li>`).join('');
+  openModal(`
+    <div class="modal-head"><h2>${TYPE_EMOJI[r.type] || ''} ${esc(r.name)}</h2>
+      <button class="close" onclick="closeModal()">✕</button></div>
+    ${r.photo ? `<img class="detail-photo" src="${r.photo}" alt="">` : ''}
+    <span class="rtype" style="margin-bottom:10px">${esc(r.type)}</span>
+    ${r.url ? `<p style="margin:10px 0"><a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--primary);font-weight:600">🔗 レシピページを開く</a></p>` : ''}
+    ${ings ? `<h3 style="font-size:.9rem;margin:12px 0 6px">🧾 材料</h3><ul class="detail-list">${ings}</ul>` : ''}
+    ${steps ? `<h3 style="font-size:.9rem;margin:12px 0 6px">👩‍🍳 作り方</h3><ol class="detail-list">${steps}</ol>` : ''}
+    <div class="modal-btns">
+      <button class="btn-sub" style="flex:1" onclick="openRecipeForm('${r.id}')">✏️ 編集</button>
+      <button class="btn-danger" style="flex:1" onclick="deleteRecipe('${r.id}')">🗑 削除</button>
+    </div>`);
+}
+function deleteRecipe(id) {
+  const r = findRecipe(id);
+  if (!confirm(`「${r ? r.name : ''}」を削除する？`)) return;
+  state.recipes = state.recipes.filter(x => x.id !== id);
+  save(); closeModal(); renderAll();
+  toast('レシピを削除したで');
+}
+
+/* --- レシピ追加/編集フォーム --- */
+let formPhoto = null; // base64 dataURL
+function openRecipeForm(id) {
+  const r = id ? findRecipe(id) : null;
+  formPhoto = r ? r.photo : null;
+  const hasKey = !!localStorage.getItem(LS_GEM);
+  const typeOpts = TYPES.map(t => `<option ${r && r.type === t ? 'selected' : ''}>${t}</option>`).join('');
+  openModal(`
+    <div class="modal-head"><h2>${r ? '✏️ レシピを編集' : '➕ レシピを追加'}</h2>
+      <button class="close" onclick="closeModal()">✕</button></div>
+    <button class="gemini-btn" id="ocr-btn" onclick="startOCR()" ${hasKey ? '' : 'disabled'}>
+      ✨ スクショ・写真からAIで自動入力${hasKey ? '' : '（設定タブでGeminiキー登録・無料）'}
+    </button>
+    <div class="form-row"><label>料理名 *</label><input id="f-name" value="${r ? esc(r.name) : ''}" placeholder="例: 鶏の唐揚げ"></div>
+    <div class="form-row"><label>種類</label><select id="f-type">${typeOpts}</select></div>
+    <div class="form-row"><label>レシピURL（インスタ・クックパッド等）</label><input id="f-url" value="${r ? esc(r.url || '') : ''}" placeholder="https://…（任意）"></div>
+    <div class="form-row"><label>写真</label>
+      <div class="photo-btns">
+        <button onclick="pickPhoto()">📷 撮影・選択</button>
+        <button onclick="clearPhoto()" id="photo-clear" style="display:${formPhoto ? 'inline-block' : 'none'}">写真を外す</button>
+        <img id="f-photo-preview" src="${formPhoto || ''}" style="display:${formPhoto ? 'block' : 'none'}">
+      </div>
+    </div>
+    <div class="form-row"><label>材料（1行に1つ。「食材名 ... 分量」の形式やと集計が正確やで）</label>
+      <textarea id="f-ing" placeholder="鶏もも肉 ... 300g&#10;醤油 ... 大さじ2">${r ? esc((r.ingredients || []).join('\n')) : ''}</textarea></div>
+    <div class="form-row"><label>作り方（1行に1手順）</label>
+      <textarea id="f-steps" placeholder="鶏肉を一口大に切る&#10;調味料に漬け込む">${r ? esc((r.steps || []).join('\n')) : ''}</textarea></div>
+    <div class="modal-btns"><button class="btn-primary" onclick="saveRecipeForm('${id || ''}')">保存する</button></div>`);
+}
+function pickPhoto() { document.getElementById('photo-file').click(); }
+function clearPhoto() {
+  formPhoto = null;
+  document.getElementById('f-photo-preview').style.display = 'none';
+  document.getElementById('photo-clear').style.display = 'none';
+}
+document.getElementById('photo-file').addEventListener('change', function () {
+  const f = this.files[0]; this.value = '';
+  if (!f) return;
+  compressImage(f, dataUrl => {
+    formPhoto = dataUrl;
+    const img = document.getElementById('f-photo-preview');
+    img.src = dataUrl; img.style.display = 'block';
+    document.getElementById('photo-clear').style.display = 'inline-block';
+  });
+});
+/* canvasで800px以下・品質0.7に圧縮してからbase64保存（localStorage節約） */
+function compressImage(file, cb) {
+  const img = new Image();
+  img.onload = () => {
+    const max = 800;
+    let { width: w, height: h } = img;
+    if (w > max || h > max) { const s = max / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(img, 0, 0, w, h);
+    cb(cv.toDataURL('image/jpeg', 0.7));
+    URL.revokeObjectURL(img.src);
+  };
+  img.onerror = () => { toast('画像が読み込めへんかった'); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(file);
+}
+function saveRecipeForm(id) {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { toast('料理名は必須やで'); return; }
+  const rec = {
+    id: id || uid('r'),
+    name,
+    type: document.getElementById('f-type').value,
+    url: document.getElementById('f-url').value.trim(),
+    photo: formPhoto,
+    ingredients: document.getElementById('f-ing').value.split('\n').map(s => s.trim()).filter(Boolean),
+    steps: document.getElementById('f-steps').value.split('\n').map(s => s.trim()).filter(Boolean),
+  };
+  if (id) {
+    const i = state.recipes.findIndex(r => r.id === id);
+    if (i >= 0) state.recipes[i] = rec; else state.recipes.push(rec);
+  } else {
+    state.recipes.push(rec);
+  }
+  save(); closeModal(); renderAll();
+  toast(id ? 'レシピを更新したで' : `「${name}」を追加したで📖`);
+}
+
+/* ================================================================
+   Gemini OCR — 唯一のAI機能（無料枠で動く）
+   ================================================================ */
+function startOCR() { document.getElementById('ocr-file').click(); }
+document.getElementById('ocr-file').addEventListener('change', function () {
+  const f = this.files[0]; this.value = '';
+  if (!f) return;
+  const btn = document.getElementById('ocr-btn');
+  btn.disabled = true; btn.textContent = '🔎 読み取り中…（10秒くらい待ってな）';
+  compressImage(f, async dataUrl => {
+    try {
+      const result = await geminiReadRecipe(dataUrl);
+      if (result.name) document.getElementById('f-name').value = result.name;
+      if (TYPES.includes(result.type)) document.getElementById('f-type').value = result.type;
+      if (Array.isArray(result.ingredients)) document.getElementById('f-ing').value = result.ingredients.join('\n');
+      if (Array.isArray(result.steps)) document.getElementById('f-steps').value = result.steps.join('\n');
+      toast('読み取れたで！内容を確認して保存してな✨');
+    } catch (e) {
+      toast(e && e.message ? e.message : '読み取りに失敗したわ。もう一回試してみてな');
+    } finally {
+      if (document.getElementById('ocr-btn')) {
+        btn.disabled = false; btn.textContent = '✨ スクショ・写真からAIで自動入力';
+      }
+    }
+  });
+});
+async function geminiReadRecipe(dataUrl) {
+  const key = localStorage.getItem(LS_GEM);
+  if (!key) throw new Error('設定タブでGemini APIキーを登録してな（無料で作れるで）');
+  const base64 = dataUrl.split(',')[1];
+  const prompt =
+    'この画像は料理のレシピ（スクショまたは写真）です。内容を読み取って、次の形式のJSONだけを返してください。\n' +
+    '{"name":"料理名","type":"主菜/副菜/ご飯/スープのいずれか","ingredients":["食材名 ... 分量"],"steps":["手順1","手順2"]}\n' +
+    '- ingredients は必ず「食材名 ... 分量」の形式（例: "鶏もも肉 ... 300g"）\n' +
+    '- 分量が不明な食材は「食材名 ... 適量」とする\n' +
+    '- 手順は簡潔な日本語で';
+  const res = await fetch(
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: base64 } }, { text: prompt }] }],
+        generationConfig: { response_mime_type: 'application/json', max_output_tokens: 4096 },
+      }),
+    }
+  );
+  if (!res.ok) {
+    if (res.status === 429) throw new Error('無料枠の上限に当たったみたい。1分ほど待ってからもう一回試してな');
+    if (res.status === 400 || res.status === 403) throw new Error('APIキーが正しくないかも。設定タブで確認してな');
+    throw new Error('Geminiの呼び出しに失敗したわ（' + res.status + '）');
+  }
+  const data = await res.json();
+  const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+    data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+  if (!text) throw new Error('レシピとして読み取れへんかった。別の画像で試してみてな');
+  try { return JSON.parse(text); }
+  catch (e) {
+    const m = text.match(/\{[\s\S]*\}/);
+    if (m) return JSON.parse(m[0]);
+    throw new Error('読み取り結果の形式がおかしかったわ。もう一回試してみてな');
+  }
+}
+
+/* ================================================================
+   設定タブ
+   ================================================================ */
+function renderSettings() {
+  const cur = localStorage.getItem(LS_THEME) || THEMES[0].name;
+  document.getElementById('theme-grid').innerHTML = THEMES.map(t =>
+    `<button class="theme-sw ${t.name === cur ? 'sel' : ''}" style="background:${t.primary}"
+       title="${t.name}" onclick="setTheme('${t.name}')">${t.name === cur ? '✓' : ''}</button>`).join('');
+  document.getElementById('gem-key').value = localStorage.getItem(LS_GEM) || '';
+}
+function applyTheme() {
+  const name = localStorage.getItem(LS_THEME) || THEMES[0].name;
+  const t = THEMES.find(x => x.name === name) || THEMES[0];
+  document.documentElement.style.setProperty('--primary', t.primary);
+  document.documentElement.style.setProperty('--primary-light', t.light);
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.content = t.primary;
+}
+function setTheme(name) {
+  localStorage.setItem(LS_THEME, name);
+  applyTheme(); renderSettings();
+}
+function saveGemKey() {
+  const v = document.getElementById('gem-key').value.trim();
+  if (v) { localStorage.setItem(LS_GEM, v); toast('APIキーを保存したで。レシピ追加画面でAI読み取りが使えるようになった✨'); }
+  else { localStorage.removeItem(LS_GEM); toast('APIキーを削除したで'); }
+}
+
+/* --- バックアップ・復元（kondate_v1 / gemini_api_key / theme_color の3点セット） --- */
+function backupPayload() {
+  return JSON.stringify({
+    kondate_v1: localStorage.getItem(LS_KEY) || '{}',
+    gemini_api_key: localStorage.getItem(LS_GEM) || '',
+    theme_color: localStorage.getItem(LS_THEME) || '',
+  });
+}
+function backupData() {
+  const blob = new Blob([backupPayload()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'kondate_backup_' + fmtKey(new Date()) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast('バックアップを保存したで💾');
+}
+function restorePayload(text) {
+  const obj = JSON.parse(text);
+  if (obj && typeof obj.kondate_v1 === 'string') {
+    JSON.parse(obj.kondate_v1); // 中身の妥当性チェック
+    localStorage.setItem(LS_KEY, obj.kondate_v1);
+    if (obj.gemini_api_key) localStorage.setItem(LS_GEM, obj.gemini_api_key);
+    if (obj.theme_color) localStorage.setItem(LS_THEME, obj.theme_color);
+  } else if (obj && Array.isArray(obj.recipes)) {
+    localStorage.setItem(LS_KEY, JSON.stringify(obj)); // 生データ形式にも対応
+  } else {
+    throw new Error('bad format');
+  }
+  state = loadState();
+  applyTheme(); renderAll();
+}
+function restoreFromFile(input) {
+  const f = input.files[0]; input.value = '';
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { restorePayload(reader.result); toast('復元できたで！おかえり🎉'); }
+    catch (e) { toast('このファイルは復元できへんかった。バックアップファイルか確認してな'); }
+  };
+  reader.readAsText(f);
+}
+async function copyData() {
+  try {
+    await navigator.clipboard.writeText(backupPayload());
+    toast('データをコピーしたで。LINEやメモで相手に送ってな📋');
+  } catch (e) {
+    toast('コピーできへんかった。「ファイルに保存」を使ってな');
+  }
+}
+function openPasteRestore() {
+  openModal(`
+    <div class="modal-head"><h2>📥 貼り付けて復元</h2>
+      <button class="close" onclick="closeModal()">✕</button></div>
+    <div class="form-row"><label>「データをコピー」した内容をここに貼り付けてな</label>
+      <textarea id="paste-area" style="min-height:140px" placeholder='{"kondate_v1": …}'></textarea></div>
+    <div class="modal-btns"><button class="btn-primary" onclick="doPasteRestore()">復元する</button></div>`);
+}
+function doPasteRestore() {
+  try {
+    restorePayload(document.getElementById('paste-area').value.trim());
+    closeModal(); toast('復元できたで！🎉');
+  } catch (e) { toast('形式が違うみたいや。コピーした文字列をそのまま貼り付けてな'); }
+}
+function wipeData() {
+  if (!confirm('献立・レシピ・買い物リストを全部削除する？（この操作は戻せへんで）')) return;
+  if (!confirm('ほんまにええ？ 心配なら先に「ファイルに保存」でバックアップしてな')) return;
+  localStorage.removeItem(LS_KEY);
+  state = loadState();
+  save(); renderAll();
+  toast('まっさらにしたで');
+}
+
+/* ---------------- 定番レシピ12品（プリセット・AI不使用） ---------------- */
+const PRESETS = [
+  { name: '鶏の唐揚げ', type: '主菜', ingredients: ['鶏もも肉 ... 300g', '醤油 ... 大さじ2', '酒 ... 大さじ1', '生姜 ... 1かけ', 'にんにく ... 1片', '片栗粉 ... 大さじ4', 'サラダ油 ... 適量'], steps: ['鶏肉を一口大に切り、醤油・酒・すりおろした生姜とにんにくに15分漬ける', '汁気を切って片栗粉をまぶす', '170℃の油で4〜5分、きつね色になるまで揚げる'] },
+  { name: '豚の生姜焼き', type: '主菜', ingredients: ['豚ロース薄切り ... 250g', '玉ねぎ ... 1/2個', '生姜 ... 1かけ', '醤油 ... 大さじ2', 'みりん ... 大さじ2', '酒 ... 大さじ1', '砂糖 ... 小さじ1', 'サラダ油 ... 大さじ1'], steps: ['玉ねぎは薄切り、生姜はすりおろす', '調味料と生姜を混ぜてタレを作る', 'フライパンで豚肉と玉ねぎを炒め、タレを絡めて照りが出るまで煮詰める'] },
+  { name: '肉じゃが', type: '主菜', ingredients: ['牛こま切れ肉 ... 200g', 'じゃがいも ... 3個', 'にんじん ... 1本', '玉ねぎ ... 1個', 'しらたき ... 1袋', '醤油 ... 大さじ3', 'みりん ... 大さじ3', '砂糖 ... 大さじ1', 'だしの素 ... 小さじ1', '水 ... 400ml'], steps: ['野菜を食べやすい大きさに切る', '鍋で肉を炒め、野菜としらたきを加えてさっと炒める', '水と調味料を加え、落とし蓋をして15分ほど煮込む'] },
+  { name: 'ハンバーグ', type: '主菜', ingredients: ['合いびき肉 ... 300g', '玉ねぎ ... 1/2個', 'パン粉 ... 大さじ4', '牛乳 ... 大さじ2', '卵 ... 1個', '塩こしょう ... 少々', 'ケチャップ ... 大さじ3', '中濃ソース ... 大さじ2'], steps: ['みじん切りの玉ねぎを炒めて冷ます', '肉・パン粉・牛乳・卵・玉ねぎ・塩こしょうをこねて成形する', '両面を焼いて蓋をし、弱火で中まで火を通す', 'ケチャップとソースを煮からめる'] },
+  { name: '鮭の塩焼き', type: '主菜', ingredients: ['生鮭 ... 2切れ', '塩 ... 少々', '大根 ... 5cm', 'レモン ... 1/4個'], steps: ['鮭に塩を振って10分置き、水気を拭く', 'グリルで両面をこんがり焼く', '大根おろしとレモンを添える'] },
+  { name: '麻婆豆腐', type: '主菜', ingredients: ['豆腐 ... 1丁', '豚ひき肉 ... 150g', '長ねぎ ... 1/2本', 'にんにく ... 1片', '豆板醤 ... 小さじ1', '味噌 ... 大さじ1', '醤油 ... 大さじ1', '鶏がらスープの素 ... 小さじ1', '水 ... 200ml', '片栗粉 ... 大さじ1', 'ごま油 ... 小さじ1'], steps: ['豆腐はさいの目に切る', 'ひき肉とにんにく・豆板醤を炒め、水と調味料を加える', '豆腐を加えて煮て、水溶き片栗粉でとろみをつけ、ごま油とねぎを散らす'] },
+  { name: 'ほうれん草のおひたし', type: '副菜', ingredients: ['ほうれん草 ... 1束', '醤油 ... 小さじ2', 'かつお節 ... 1袋', 'だしの素 ... 少々'], steps: ['ほうれん草を塩ゆでして冷水に取る', '水気を絞って4cmに切る', '醤油とだしの素で和え、かつお節をかける'] },
+  { name: 'きんぴらごぼう', type: '副菜', ingredients: ['ごぼう ... 1本', 'にんじん ... 1/2本', '醤油 ... 大さじ1', 'みりん ... 大さじ1', '砂糖 ... 小さじ1', 'ごま油 ... 大さじ1', '白ごま ... 適量'], steps: ['ごぼうとにんじんを細切りにする', 'ごま油で炒め、調味料を加えて汁気がなくなるまで炒める', '白ごまを振る'] },
+  { name: 'ポテトサラダ', type: '副菜', ingredients: ['じゃがいも ... 3個', 'きゅうり ... 1/2本', 'ハム ... 4枚', 'マヨネーズ ... 大さじ4', '塩こしょう ... 少々', '酢 ... 小さじ1'], steps: ['じゃがいもをゆでてつぶし、酢を混ぜて冷ます', '塩もみしたきゅうりとハムを加える', 'マヨネーズと塩こしょうで和える'] },
+  { name: '白ごはん', type: 'ご飯', ingredients: ['米 ... 2合'], steps: ['米を研いで30分浸水させ、炊飯する'] },
+  { name: '豆腐とわかめの味噌汁', type: 'スープ', ingredients: ['豆腐 ... 1/2丁', 'わかめ ... 大さじ1', '味噌 ... 大さじ2', 'だしの素 ... 小さじ1', '水 ... 600ml', '長ねぎ ... 少々'], steps: ['水とだしの素を沸かし、さいの目の豆腐とわかめを入れる', '火を止めて味噌を溶き、ねぎを散らす'] },
+  { name: '卵スープ', type: 'スープ', ingredients: ['卵 ... 2個', '鶏がらスープの素 ... 大さじ1', '水 ... 600ml', '小ねぎ ... 少々', 'ごま油 ... 少々', '片栗粉 ... 小さじ2'], steps: ['水と鶏がらスープの素を沸かし、水溶き片栗粉でとろみをつける', '溶き卵を回し入れ、ふんわり浮いたら火を止める', 'ごま油と小ねぎを散らす'] },
+];
+function addPresets() {
+  const names = new Set(state.recipes.map(r => r.name));
+  let added = 0;
+  PRESETS.forEach(p => {
+    if (names.has(p.name)) return; // 重複チェック（同じ名前は追加しない）
+    state.recipes.push({ id: uid('r'), name: p.name, type: p.type, url: '', photo: null, ingredients: p.ingredients.slice(), steps: p.steps.slice() });
+    added++;
+  });
+  save(); renderAll();
+  toast(added ? `${added}品をレシピ帳に追加したで📚` : '定番12品はもう全部入っとるで');
+}
+
+/* ---------------- init ---------------- */
+function renderAll() {
+  if (activeTab === 'plan') renderPlan();
+  if (activeTab === 'shop') renderShop();
+  if (activeTab === 'recipes') renderRecipes();
+  if (activeTab === 'settings') renderSettings();
+}
+applyTheme();
+renderAll();
+</script>
+</body>
+</html>
