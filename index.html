@@ -108,6 +108,12 @@ textarea{resize:vertical;min-height:90px;line-height:1.6}
 .slot-name{font-size:.95rem;font-weight:600}
 .slot-name.link{color:var(--primary);text-decoration:underline;text-underline-offset:3px}
 .slot-name.empty{color:#c9c3bb;font-weight:400}
+.out-toggle{
+  margin-left:auto;font-size:.72rem;font-weight:700;border-radius:8px;padding:4px 10px;
+  border:1.5px solid var(--primary);color:var(--primary);background:#fff;flex-shrink:0;
+}
+.out-toggle.on{background:var(--primary);color:#fff}
+.out-row{padding:16px 0 10px;text-align:center;color:var(--text-sub);font-weight:600;font-size:.95rem}
 
 /* ---- shopping ---- */
 .shop-cat{margin-bottom:14px}
@@ -449,17 +455,24 @@ function renderPlan() {
   DAYS.forEach((dName, i) => {
     const date = addDays(curMonday(), i);
     const day = plan[i] || {};
+    const isOut = !!day.out;
     let rows = '';
-    SLOTS.forEach(([slot, label]) => {
-      const r = day[slot] ? findRecipe(day[slot]) : null;
-      rows += `<div class="slot-row"><span class="slot-label">${label}</span>` +
-        (r
-          ? `<span class="slot-name link" onclick="event.stopPropagation();openRecipeDetail('${r.id}')">${esc(r.name)}</span>`
-          : `<span class="slot-name empty">—</span>`) +
-        `</div>`;
-    });
+    if (isOut) {
+      rows = `<div class="out-row">🍽️ 外食の日（献立なし）</div>`;
+    } else {
+      SLOTS.forEach(([slot, label]) => {
+        const r = day[slot] ? findRecipe(day[slot]) : null;
+        rows += `<div class="slot-row"><span class="slot-label">${label}</span>` +
+          (r
+            ? `<span class="slot-name link" onclick="event.stopPropagation();openRecipeDetail('${r.id}')">${esc(r.name)}</span>`
+            : `<span class="slot-name empty">—</span>`) +
+          `</div>`;
+      });
+    }
     html += `<div class="card day-card" onclick="openDayEdit(${i})">
-      <div class="dhead"><span class="dname">${dName}</span><span class="ddate">${date.getMonth() + 1}/${date.getDate()}</span></div>
+      <div class="dhead"><span class="dname">${dName}</span><span class="ddate">${date.getMonth() + 1}/${date.getDate()}</span>
+        <button class="out-toggle ${isOut ? 'on' : ''}" onclick="event.stopPropagation();toggleOut(${i})">${isOut ? '✓ 外食' : '外食'}</button>
+      </div>
       ${rows}</div>`;
   });
   wrap.innerHTML = html;
@@ -503,23 +516,46 @@ function generateWeek() {
     p.last = p.stack.pop();
     return p.last;
   };
+  const prevPlan = state.plans[wk] || {};
   const plan = {};
-  const usedIds = new Set();
   for (let i = 0; i < DAYS.length; i++) {
+    if (prevPlan[i] && prevPlan[i].out) { plan[i] = { out: true }; continue; } // 外食の日はスキップ
     plan[i] = {};
     SLOTS.forEach(([slot]) => {
       const id = pick(SLOT_TYPE[slot]);
-      if (id) { plan[i][slot] = id; usedIds.add(id); }
+      if (id) plan[i][slot] = id;
     });
   }
   state.plans[wk] = plan;
-  state.history[wk] = [...usedIds];
+  updateWeekHistory(wk);
   // 買い物リストは新しい献立で作り直す
   state.checked[wk] = {}; state.deleted[wk] = {}; state.catOverrides[wk] = state.catOverrides[wk] || {};
   save(); renderAll();
   toast(missing.length
     ? `生成したで！ただ「${missing.join('・')}」のレシピが無いから空欄にしといた`
     : '1週間分の献立を生成したで！🍳');
+}
+
+/* 週の履歴＝外食以外の日で使っとるレシピID一覧（献立被り回避に使う） */
+function updateWeekHistory(wk) {
+  const ids = new Set();
+  Object.values(state.plans[wk] || {}).forEach(d => {
+    if (d.out) return;
+    SLOTS.forEach(([s]) => { if (d[s]) ids.add(d[s]); });
+  });
+  state.history[wk] = [...ids];
+}
+
+/* 外食（献立不要）の切り替え。献立データは残すから解除したら元に戻る */
+function toggleOut(dayIdx) {
+  const wk = curWeekKey();
+  if (!state.plans[wk]) state.plans[wk] = {};
+  const day = state.plans[wk][dayIdx] || {};
+  if (day.out) delete day.out; else day.out = true;
+  state.plans[wk][dayIdx] = day;
+  updateWeekHistory(wk);
+  save(); renderAll();
+  toast(day.out ? `${DAYS[dayIdx]}曜日は外食にしたで🍽️（買い物リストからも外れる）` : `${DAYS[dayIdx]}曜日の献立を復活させたで`);
 }
 
 /* --- 献立編集モーダル --- */
@@ -537,6 +573,9 @@ function openDayEdit(dayIdx) {
   openModal(`
     <div class="modal-head"><h2>${DAYS[dayIdx]}曜日（${date.getMonth() + 1}/${date.getDate()}）の献立</h2>
       <button class="close" onclick="closeModal()">✕</button></div>
+    <div class="form-row"><label style="display:flex;align-items:center;gap:9px;font-size:.95rem;color:var(--text)">
+      <input type="checkbox" id="edit-out" style="width:20px;height:20px;accent-color:var(--primary)" ${day.out ? 'checked' : ''}>
+      🍽️ この日は外食（献立なし）</label></div>
     ${rows}
     <div class="modal-btns"><button class="btn-primary" onclick="saveDayEdit(${dayIdx})">保存する</button></div>`);
 }
@@ -544,15 +583,13 @@ function saveDayEdit(dayIdx) {
   const wk = curWeekKey();
   if (!state.plans[wk]) state.plans[wk] = {};
   const day = {};
+  if (document.getElementById('edit-out').checked) day.out = true;
   SLOTS.forEach(([slot]) => {
     const v = document.getElementById('edit-' + slot).value;
-    if (v) day[slot] = v;
+    if (v) day[slot] = v; // 外食でも選択は残す（解除した時に戻せるように）
   });
   state.plans[wk][dayIdx] = day;
-  // 履歴も更新（生成分＋手動変更分を合算）
-  const ids = new Set();
-  Object.values(state.plans[wk]).forEach(d => Object.values(d).forEach(id => ids.add(id)));
-  state.history[wk] = [...ids];
+  updateWeekHistory(wk);
   save(); closeModal(); renderAll();
   toast('献立を更新したで');
 }
@@ -566,7 +603,8 @@ function openHistory() {
   if (!keys.length) { toast('まだ履歴がないで'); return; }
   const rows = keys.map(k => {
     const mon = new Date(k + 'T00:00:00');
-    const cnt = new Set(Object.values(state.plans[k]).flatMap(d => Object.values(d))).size;
+    const cnt = new Set(Object.values(state.plans[k]).filter(d => !d.out)
+      .flatMap(d => SLOTS.map(([s]) => d[s]).filter(Boolean))).size;
     return `<div class="hist-row" onclick="jumpToWeek('${k}')">
       <span>${weekLabel(mon)}</span><span class="cnt">${cnt}品</span></div>`;
   }).join('');
@@ -714,8 +752,9 @@ function buildShopping() {
   const overrides = state.catOverrides[wk] || {};
   const map = new Map(); // 正規化済み食材名 → 分量配列
   Object.values(plan).forEach(day => {
-    Object.values(day).forEach(rid => {
-      const r = findRecipe(rid);
+    if (day.out) return; // 外食の日は集計しない
+    SLOTS.forEach(([slot]) => {
+      const r = day[slot] ? findRecipe(day[slot]) : null;
       if (!r) return;
       (r.ingredients || []).forEach(line => {
         const { name, amount } = parseIngredient(line);
