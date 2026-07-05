@@ -347,7 +347,7 @@ const LS_KEY = 'kondate_v1';
 const LS_GEM = 'gemini_api_key';
 const LS_THEME = 'theme_color';
 
-const DAYS = ['月', '火', '水', '木', '金'];
+const DAYS = ['月', '火', '水', '木', '金', '土', '日'];
 const SLOTS = [['main', '主菜'], ['side', '副菜'], ['rice', 'ご飯'], ['soup', 'スープ']];
 const TYPES = ['主菜', '副菜', 'ご飯', 'スープ'];
 const SLOT_TYPE = { main: '主菜', side: '副菜', rice: 'ご飯', soup: 'スープ' };
@@ -396,13 +396,13 @@ function fmtKey(d) {
 }
 function curWeekKey() { return fmtKey(curMonday()); }
 function weekLabel(mon) {
-  const fri = addDays(mon, 4);
+  const sun = addDays(mon, 6);
   const f = d => (d.getMonth() + 1) + '/' + d.getDate();
   const thisMon = mondayOf(new Date());
   let suffix = '';
   const diff = Math.round((mon - thisMon) / 604800000);
   if (diff === 0) suffix = '（今週）'; else if (diff === 1) suffix = '（来週）'; else if (diff === -1) suffix = '（先週）';
-  return f(mon) + '〜' + f(fri) + suffix;
+  return f(mon) + '〜' + f(sun) + suffix;
 }
 
 /* ---------------- utils ---------------- */
@@ -487,14 +487,21 @@ function generateWeek() {
     if (!all.length) missing.push(t);
     let fresh = all.filter(r => !ex.has(r.id));
     if (!fresh.length) fresh = all; // 除外しすぎて空なら全候補に戻す
-    pools[t] = { source: fresh.map(r => r.id), stack: [] };
+    pools[t] = { source: fresh.map(r => r.id), stack: [], last: null };
   });
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
   const pick = t => {
     const p = pools[t];
     if (!p.source.length) return null;
-    if (!p.stack.length) p.stack = shuffle(p.source.slice()); // 候補を使い切ったら再シャッフルして繰り返し
-    return p.stack.pop();
+    if (!p.stack.length) {
+      p.stack = shuffle(p.source.slice()); // 候補を使い切ったら再シャッフルして繰り返し
+      // ただし直前の日と同じ料理が連続せんように先頭を入れ替える
+      if (p.stack.length > 1 && p.stack[p.stack.length - 1] === p.last) {
+        [p.stack[0], p.stack[p.stack.length - 1]] = [p.stack[p.stack.length - 1], p.stack[0]];
+      }
+    }
+    p.last = p.stack.pop();
+    return p.last;
   };
   const plan = {};
   const usedIds = new Set();
