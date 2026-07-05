@@ -217,7 +217,7 @@ textarea{resize:vertical;min-height:90px;line-height:1.6}
 #f-photo-preview{width:74px;height:74px;object-fit:cover;border-radius:10px;display:none}
 .gemini-btn{
   width:100%;background:linear-gradient(120deg,#e8f0fe,#f3e8fd);color:#5f6bd6;font-weight:700;
-  border-radius:12px;padding:11px;margin-bottom:12px;font-size:.92rem;
+  border-radius:12px;padding:11px 6px;font-size:.88rem;
 }
 .gemini-btn:disabled{opacity:.55;cursor:not-allowed}
 
@@ -961,9 +961,13 @@ function openRecipeForm(id) {
   openModal(`
     <div class="modal-head"><h2>${r ? '✏️ レシピを編集' : '➕ レシピを追加'}</h2>
       <button class="close" onclick="closeModal()">✕</button></div>
-    <button class="gemini-btn" id="ocr-btn" onclick="startOCR()" ${hasKey ? '' : 'disabled'}>
-      ✨ スクショ・写真からAIで自動入力${hasKey ? '' : '（設定タブでGeminiキー登録・無料）'}
-    </button>
+    <div style="display:flex;gap:8px">
+      <button class="gemini-btn" id="ocr-btn" style="flex:1" onclick="startOCR()" ${hasKey ? '' : 'disabled'}>📷 スクショから自動入力</button>
+      <button class="gemini-btn" id="url-btn" style="flex:1" onclick="startUrlImport()" ${hasKey ? '' : 'disabled'}>🔗 URLから自動入力</button>
+    </div>
+    <p class="set-note" style="margin:4px 0 12px">${hasKey
+      ? 'URL読み取りは、下の「レシピURL」欄に貼ってからボタンを押してな'
+      : 'AI自動入力は設定タブでGeminiキーを登録すると使える（無料）'}</p>
     <div class="form-row"><label>料理名 *</label><input id="f-name" value="${r ? esc(r.name) : ''}" placeholder="例: 鶏の唐揚げ"></div>
     <div class="form-row"><label>種類</label><select id="f-type">${typeOpts}</select></div>
     <div class="form-row"><label>レシピURL（インスタ・クックパッド等）</label><input id="f-url" value="${r ? esc(r.url || '') : ''}" placeholder="https://…（任意）"></div>
@@ -1035,51 +1039,23 @@ function saveRecipeForm(id) {
 }
 
 /* ================================================================
-   Gemini OCR — 唯一のAI機能（無料枠で動く）
+   Gemini AI読み取り — 唯一のAI機能（無料枠で動く）
+   スクショOCRとURL読み取りの2方式
    ================================================================ */
-function startOCR() { document.getElementById('ocr-file').click(); }
-document.getElementById('ocr-file').addEventListener('change', function () {
-  const f = this.files[0]; this.value = '';
-  if (!f) return;
-  const btn = document.getElementById('ocr-btn');
-  btn.disabled = true; btn.textContent = '🔎 読み取り中…（10秒くらい待ってな）';
-  compressImage(f, async dataUrl => {
-    try {
-      const result = await geminiReadRecipe(dataUrl);
-      if (result.name) document.getElementById('f-name').value = result.name;
-      if (TYPES.includes(result.type)) document.getElementById('f-type').value = result.type;
-      if (Array.isArray(result.ingredients)) document.getElementById('f-ing').value = result.ingredients.join('\n');
-      if (Array.isArray(result.steps)) document.getElementById('f-steps').value = result.steps.join('\n');
-      toast('読み取れたで！内容を確認して保存してな✨');
-    } catch (e) {
-      toast(e && e.message ? e.message : '読み取りに失敗したわ。もう一回試してみてな');
-    } finally {
-      if (document.getElementById('ocr-btn')) {
-        btn.disabled = false; btn.textContent = '✨ スクショ・写真からAIで自動入力';
-      }
-    }
-  });
-});
-async function geminiReadRecipe(dataUrl) {
+const RECIPE_JSON_SPEC =
+  '次の形式のJSONだけを返してください（説明文・前置きは不要）。\n' +
+  '{"name":"料理名","type":"主菜/副菜/ご飯/スープのいずれか","ingredients":["食材名 ... 分量"],"steps":["手順1","手順2"]}\n' +
+  '- ingredients は必ず「食材名 ... 分量」の形式（例: "鶏もも肉 ... 300g"）\n' +
+  '- 分量が不明な食材は「食材名 ... 適量」とする\n' +
+  '- 手順は簡潔な日本語で';
+
+/* Gemini APIを叩いてテキスト応答を返す共通処理 */
+async function geminiCall(body) {
   const key = localStorage.getItem(LS_GEM);
   if (!key) throw new Error('設定タブでGemini APIキーを登録してな（無料で作れるで）');
-  const base64 = dataUrl.split(',')[1];
-  const prompt =
-    'この画像は料理のレシピ（スクショまたは写真）です。内容を読み取って、次の形式のJSONだけを返してください。\n' +
-    '{"name":"料理名","type":"主菜/副菜/ご飯/スープのいずれか","ingredients":["食材名 ... 分量"],"steps":["手順1","手順2"]}\n' +
-    '- ingredients は必ず「食材名 ... 分量」の形式（例: "鶏もも肉 ... 300g"）\n' +
-    '- 分量が不明な食材は「食材名 ... 適量」とする\n' +
-    '- 手順は簡潔な日本語で';
   const res = await fetch(
     'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: base64 } }, { text: prompt }] }],
-        generationConfig: { response_mime_type: 'application/json', max_output_tokens: 4096 },
-      }),
-    }
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
   );
   if (!res.ok) {
     if (res.status === 429) throw new Error('無料枠の上限に当たったみたい。1分ほど待ってからもう一回試してな');
@@ -1087,15 +1063,92 @@ async function geminiReadRecipe(dataUrl) {
     throw new Error('Geminiの呼び出しに失敗したわ（' + res.status + '）');
   }
   const data = await res.json();
-  const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
-    data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
-  if (!text) throw new Error('レシピとして読み取れへんかった。別の画像で試してみてな');
-  try { return JSON.parse(text); }
-  catch (e) {
+  const cand = data && data.candidates && data.candidates[0];
+  const parts = (cand && cand.content && cand.content.parts) || [];
+  return { text: parts.map(p => p.text || '').join(''), cand };
+}
+/* 応答テキストからレシピJSONを取り出す（前後に文が付いとっても拾う） */
+function parseRecipeJson(text, failMsg) {
+  if (text) {
+    try { return JSON.parse(text); } catch (e) { /* 下のフォールバックへ */ }
     const m = text.match(/\{[\s\S]*\}/);
-    if (m) return JSON.parse(m[0]);
-    throw new Error('読み取り結果の形式がおかしかったわ。もう一回試してみてな');
+    if (m) { try { return JSON.parse(m[0]); } catch (e) { /* 失敗扱いへ */ } }
   }
+  throw new Error(failMsg);
+}
+/* 読み取り結果をフォームに反映（空の項目は上書きせん） */
+function fillRecipeForm(result) {
+  if (result.name) document.getElementById('f-name').value = result.name;
+  if (TYPES.includes(result.type)) document.getElementById('f-type').value = result.type;
+  if (Array.isArray(result.ingredients) && result.ingredients.length) document.getElementById('f-ing').value = result.ingredients.join('\n');
+  if (Array.isArray(result.steps) && result.steps.length) document.getElementById('f-steps').value = result.steps.join('\n');
+}
+/* AIボタンの読み取り中表示を管理 */
+async function withBusyButton(btnId, busyText, fn) {
+  const btn = document.getElementById(btnId);
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = busyText;
+  try {
+    await fn();
+  } catch (e) {
+    toast(e && e.message ? e.message : '読み取りに失敗したわ。もう一回試してみてな');
+  } finally {
+    const b = document.getElementById(btnId);
+    if (b) { b.disabled = false; b.textContent = orig; }
+  }
+}
+
+/* --- 方式1: スクショ・写真から --- */
+function startOCR() { document.getElementById('ocr-file').click(); }
+document.getElementById('ocr-file').addEventListener('change', function () {
+  const f = this.files[0]; this.value = '';
+  if (!f) return;
+  compressImage(f, dataUrl => {
+    withBusyButton('ocr-btn', '🔎 読み取り中…', async () => {
+      const result = await geminiReadRecipe(dataUrl);
+      fillRecipeForm(result);
+      toast('読み取れたで！内容を確認して保存してな✨');
+    });
+  });
+});
+async function geminiReadRecipe(dataUrl) {
+  const base64 = dataUrl.split(',')[1];
+  const prompt = 'この画像は料理のレシピ（スクショまたは写真）です。内容を読み取って、' + RECIPE_JSON_SPEC;
+  const { text } = await geminiCall({
+    contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: base64 } }, { text: prompt }] }],
+    generationConfig: { response_mime_type: 'application/json', max_output_tokens: 4096 },
+  });
+  return parseRecipeJson(text, 'レシピとして読み取れへんかった。別の画像で試してみてな');
+}
+
+/* --- 方式2: レシピページのURLから ---
+   GeminiのURLコンテキスト機能でGoogle側がページを読みに行くから、
+   ブラウザのCORS制限に引っかからへん。ログイン必須サイト（インスタ等）は
+   読めんことがあるので、その時はスクショ方式を案内する */
+function startUrlImport() {
+  const url = document.getElementById('f-url').value.trim();
+  if (!url) { toast('先に下の「レシピURL」欄にURLを貼ってな'); return; }
+  if (!/^https?:\/\//.test(url)) { toast('URLは https:// から始まる形で貼ってな'); return; }
+  withBusyButton('url-btn', '🔎 ページ読み取り中…', async () => {
+    const result = await geminiReadRecipeFromUrl(url);
+    fillRecipeForm(result);
+    toast('読み取れたで！内容を確認して保存してな✨');
+  });
+}
+async function geminiReadRecipeFromUrl(url) {
+  const prompt = '次のURLは料理レシピのページです。ページの内容を読み取って、' + RECIPE_JSON_SPEC + '\n\nURL: ' + url;
+  const { text, cand } = await geminiCall({
+    contents: [{ parts: [{ text: prompt }] }],
+    tools: [{ url_context: {} }], // JSONモードはツール併用不可のためプロンプト指示＋抽出で対応
+    generationConfig: { max_output_tokens: 4096 },
+  });
+  const failMsg = 'このページは読み取れへんかった（ログインが要るサイトかも）。ページのスクショで試してみてな📷';
+  // URL取得自体が失敗しとったら分かりやすく案内
+  const meta = cand && cand.url_context_metadata && cand.url_context_metadata.url_metadata;
+  if (meta && meta.length && meta.every(m => m.url_retrieval_status !== 'URL_RETRIEVAL_STATUS_SUCCESS')) {
+    throw new Error(failMsg);
+  }
+  return parseRecipeJson(text, failMsg);
 }
 
 /* ================================================================
